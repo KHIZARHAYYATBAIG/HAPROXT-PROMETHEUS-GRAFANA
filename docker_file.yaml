@@ -1,0 +1,90 @@
+services:
+  web1:
+    build: ./web1
+    container_name: web1
+    networks:
+      - lab-net
+
+  web2:
+    build: ./web2
+    container_name: web2
+    networks:
+      - lab-net
+  web3:
+    build: ./web3
+    container_name: web3
+    networks:
+      - lab-net
+# ......................................................................................................
+# ................................................HAPROXY...............................................
+# ......................................................................................................
+  haproxy-master:
+    image: haproxy:latest
+    container_name: haproxy-master
+    volumes:
+      - ./haproxy-master/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "44443:4444"
+      - "5555:5555"
+    networks:
+      - lab-net
+    depends_on:
+      - web1
+      - web2
+      - web3
+
+# ......................................................................................................
+# ................................................PROMETHEUS............................................
+# ......................................................................................................
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    volumes:
+      - "C:/Users/Khizar Baig/Desktop/Last Hope - HAPROXT + PROMETHEUS + GRAFANA/Prometheus/prometheus.yml:/etc/prometheus/prometheus.yml"
+    ports:
+      - "9090:9090"
+    networks:
+      - lab-net
+    depends_on:
+      - haproxy-master  
+# ......................................................................................................
+# ................................................GRAFANA...............................................
+# ......................................................................................................
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      # Data folder: Aapke dashboards delete nahi honge
+      - ./Grafana/data:/var/lib/grafana
+      # Provisioning folder: Prometheus khud connect ho jayega
+      - ./Grafana/provisioning:/etc/grafana/provisioning
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    user: "0"  # Yeh line add karein  
+    networks:
+      - lab-net
+    depends_on:
+      - prometheus
+# ......................................................................................................
+# ................................................NETWORKING............................................
+# ......................................................................................................  
+networks:
+  lab-net:
+    driver: bridge
+# ..............................................................................................
+# .............................................KeepAlived.......................................
+# ..............................................................................................
+  keepalived:
+    image: osixia/keepalived:latest
+    container_name: keepalived-vip
+    cap_add:
+      - NET_ADMIN
+      - NET_BROADCAST
+      - NET_RAW
+    network_mode: host  # Taake ye aapke Windows/VMnet8 se direct baat kar sake
+    volumes:
+      - ./Keepalived/keepalived.conf:/usr/local/etc/keepalived/keepalived.conf:ro
+    depends_on:
+      - haproxy-master
